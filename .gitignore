@@ -12,3 +12,5 @@ __pycache__/
 .venv/
 .env
 .DS_Store
+*.bin
+models/unigrams.txt
