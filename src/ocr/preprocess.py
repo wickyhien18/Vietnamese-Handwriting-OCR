@@ -103,3 +103,43 @@ if __name__ == "__main__":
     assert batched.shape == (2, 1, 40, 120)
     assert lengths.tolist() == [31, 21]
     print("preprocess.py self-check passed:", batched.shape, lengths.tolist())
+
+# ---------------------------------------------------------------------------
+# v2: photo cleaning used to train and run the 48 px model (same steps and values
+# as notebook ocr_06).
+# ---------------------------------------------------------------------------
+MAX_HEIGHT, BLUR_RADIUS, INK_LEVEL, WORK_HEIGHT = 400, 25, 150, 96
+
+
+def clean_image(img_path: str | Path):
+    """Fix rotation, flatten the background, crop to the ink. Returns a PIL image 96 px high."""
+    from PIL import Image, ImageFilter, ImageOps
+
+    with Image.open(img_path) as img:
+        gray = ImageOps.exif_transpose(img).convert("L")
+    w, h = gray.size
+    if h > MAX_HEIGHT:
+        gray = gray.resize((round(w * MAX_HEIGHT / h), MAX_HEIGHT), Image.Resampling.LANCZOS)
+    background = gray.filter(ImageFilter.GaussianBlur(BLUR_RADIUS))
+    flat = np.asarray(gray, np.float32) / np.maximum(np.asarray(background, np.float32), 1.0)
+    low, high = np.percentile(flat, 1), np.percentile(flat, 90)
+    flat = (np.clip((flat - low) / max(high - low, 1e-6), 0.0, 1.0) * 255).astype(np.uint8)
+    out = Image.fromarray(flat)
+    ink = flat < INK_LEVEL
+    rows = np.where(ink.sum(axis=1) >= max(3, int(0.005 * ink.shape[1])))[0]
+    cols = np.where(ink.sum(axis=0) >= 3)[0]
+    if len(rows) and len(cols):
+        margin = max(4, int(0.08 * (rows[-1] - rows[0])))
+        out = out.crop((max(cols[0] - margin, 0), max(rows[0] - margin, 0),
+                        min(cols[-1] + margin + 1, out.width), min(rows[-1] + margin + 1, out.height)))
+    new_w = max(32, round(out.width * WORK_HEIGHT / out.height))
+    return out.resize((new_w, WORK_HEIGHT), Image.Resampling.LANCZOS)
+
+
+def image_to_array(img, height: int = 48) -> np.ndarray:
+    """Resize a cleaned PIL image to the model height and scale it to [-1, 1]."""
+    from PIL import Image
+
+    new_w = max(16, int(round(img.width * height / img.height)))
+    img = img.resize((new_w, height), Image.Resampling.BILINEAR)
+    return (np.asarray(img, np.float32) / 255.0 - 0.5) / 0.5
