@@ -11,6 +11,47 @@ Research question: how much does a diacritic-correction step reduce OCR errors o
 
 See also: [`docs/ASSIGNMENTS.md`](docs/ASSIGNMENTS.md) (who does what and when) and [`docs/SETUP_CHECKLIST.md`](docs/SETUP_CHECKLIST.md) (tick-box version of the setup below).
 
+## Version 2: OCR (December 2026)
+
+Version 1 (tag `v1-submitted`) is the submitted course project. Version 2 improves the OCR role only; the diacritic corrector has not been re-evaluated on it yet.
+
+**What changed:** 48 px line images, photo cleaning (flatten the background, crop to the ink), training augmentation, `OneCycleLR`, beam search with a KenLM 3-gram model, and line splitting for multi-line photos.
+
+| Measure (CER) | v1 | v2 |
+|---|---|---|
+| Validation, 636 lines | 12.27% | 4.67% |
+| Test, 201 lines (scored once) | 18.28% | 6.26% (7.27% without the language model) |
+| Real photos, 57 single lines | 57.3% | 7.7% |
+
+Real-photo numbers ignore case and punctuation, come from only two writers, and these photos were used to choose the settings, so expect worse on other handwriting. On the 31 two-line photos, line splitting lowers CER from 34.09% to 18.50% and leaves the 57 single lines unchanged (8.01%, read one image at a time); its thresholds were tuned on the same photos.
+
+### Read photos (Google Colab, CPU is enough)
+
+Model files are not in git. Put `best_crnn.pth` (48 px), `wiki_vi_3gram.bin` and `unigrams.txt` in `v2/` of the project Drive folder, photos in `v2/photos/`, then run [`notebooks/ocr_09_read_photos.ipynb`](notebooks/ocr_09_read_photos.ipynb). It needs the `GITHUB_TOKEN` secret.
+
+With the files in `models/` the same thing is:
+
+```
+python scripts/export_vocab.py --index dataset_index.jsonl --splits splits.json
+python scripts/read_image.py photo.jpg
+```
+
+Options: `--no-lm` (skip the language model), `--no-split` (treat each photo as one line).
+
+### Reproduce
+
+| Step | File |
+|---|---|
+| Train the final model | `notebooks/ocr_06_train_h48_aug.ipynb` |
+| Build the language model and tune on validation | `notebooks/ocr_07_kaggle.ipynb` |
+| Score the test split | `notebooks/ocr_08_test_kaggle.ipynb` |
+| Check the repository code on validation | `scripts/eval_ocr.py` |
+| Check line splitting on real photos | `scripts/eval_split.py` |
+
+`notebooks/ocr_01_train.ipynb` and `ocr_03` to `ocr_05` are the intermediate steps.
+
+The sections below describe the team setup used for version 1.
+
 ---
 
 ## Start here: full setup, in order
