@@ -115,8 +115,11 @@ def clean_image(img_path: str | Path):
     """Fix rotation, flatten the background, crop to the ink. Returns a PIL image 96 px high."""
     from PIL import Image, ImageFilter, ImageOps
 
-    with Image.open(img_path) as img:
-        gray = ImageOps.exif_transpose(img).convert("L")
+    if isinstance(img_path, Image.Image):  # a line already cut out by split_lines
+        gray = img_path.convert("L")
+    else:
+        with Image.open(img_path) as img:
+            gray = ImageOps.exif_transpose(img).convert("L")
     w, h = gray.size
     if h > MAX_HEIGHT:
         gray = gray.resize((round(w * MAX_HEIGHT / h), MAX_HEIGHT), Image.Resampling.LANCZOS)

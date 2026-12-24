@@ -21,6 +21,7 @@ import torch  # noqa: E402
 from src.ocr.lm_decode import make_decoder  # noqa: E402
 from src.ocr.model import load_model  # noqa: E402
 from src.ocr.preprocess import clean_image, compute_cnn_output_length, image_to_array  # noqa: E402
+from src.ocr.split_lines import split_lines  # noqa: E402
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -34,6 +35,7 @@ def main():
     parser.add_argument("--lm", default=models / "wiki_vi_3gram.bin")
     parser.add_argument("--unigrams", default=models / "unigrams.txt")
     parser.add_argument("--no-lm", action="store_true", help="do not use the language model")
+    parser.add_argument("--no-split", action="store_true", help="treat every photo as a single line")
     args = parser.parse_args()
 
     path = Path(args.path)
@@ -55,10 +57,13 @@ def main():
 
     with torch.no_grad():
         for image in images:
-            array = image_to_array(clean_image(image), 48)
-            log_probs = model(torch.from_numpy(array)[None, None].to(device))[:, 0]
-            log_probs = log_probs[: compute_cnn_output_length(array.shape[1])].cpu().numpy()
-            print("%s\t%s" % (image.name, unicodedata.normalize("NFC", decode(log_probs))))
+            texts = []
+            for line in ([image] if args.no_split else split_lines(image)):
+                array = image_to_array(clean_image(line), 48)
+                log_probs = model(torch.from_numpy(array)[None, None].to(device))[:, 0]
+                log_probs = log_probs[: compute_cnn_output_length(array.shape[1])].cpu().numpy()
+                texts.append(decode(log_probs))
+            print("%s\t%d line(s)\t%s" % (image.name, len(texts), unicodedata.normalize("NFC", " ".join(texts))))
 
 
 if __name__ == "__main__":
