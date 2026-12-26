@@ -13,7 +13,7 @@ See also: [`docs/ASSIGNMENTS.md`](docs/ASSIGNMENTS.md) (who does what and when) 
 
 ## Version 2: OCR (December 2026)
 
-Version 1 (tag `v1-submitted`) is the submitted course project. Version 2 improves the OCR role only; the diacritic corrector has not been re-evaluated on it yet.
+Version 1 (tag `v1-submitted`) is the submitted course project. Version 2 improves the OCR and replaces the diacritic-only corrector with an optional ViT5 corrector that fixes letters and tone marks.
 
 **What changed:** 48 px line images, photo cleaning (flatten the background, crop to the ink), training augmentation, `OneCycleLR`, beam search with a KenLM 3-gram model, and line splitting for multi-line photos.
 
@@ -25,9 +25,20 @@ Version 1 (tag `v1-submitted`) is the submitted course project. Version 2 improv
 
 Real-photo numbers ignore case and punctuation, come from only two writers, and these photos were used to choose the settings, so expect worse on other handwriting. On the 31 two-line photos, line splitting lowers CER from 34.09% to 18.50% and leaves the 57 single lines unchanged (8.01%, read one image at a time); its thresholds were tuned on the same photos.
 
+### Post-OCR corrector
+
+Question: how much does a correction layer help after OCR, and when does it hurt? A `VietAI/vit5-base` model was fine-tuned on Wikipedia text cut into line-sized pieces with OCR-like errors added. A change is kept only if the model is confident (threshold 0.92, chosen on validation) and the length changes by at most 20%.
+
+| Test, 201 lines (scored once) | CER | WER |
+|---|---|---|
+| OCR only | 6.26% | 16.53% |
+| OCR + corrector | 6.01% | 15.67% |
+
+It changed 47 lines, fixed 40 words and broke 15. So it helps, but only a little, and no confidence interval was computed. Training data shape matters: with full Wikipedia sentences instead of line-sized pieces the model capitalised, added punctuation and finished sentences, and validation CER rose from 4.67% to 9.59%. A diacritic-only corrector could have gained at most 0.60 points on validation.
+
 ### Read photos (Google Colab, CPU is enough)
 
-Model files are not in git. Put `best_crnn.pth` (48 px), `wiki_vi_3gram.bin` and `unigrams.txt` in `v2/` of the project Drive folder, photos in `v2/photos/`, then run [`notebooks/ocr_09_read_photos.ipynb`](notebooks/ocr_09_read_photos.ipynb). It needs the `GITHUB_TOKEN` secret.
+Model files are not in git. On the project Drive folder, keep `best_crnn.pth` (48 px) in `checkpoints/ocr_h48_aug/`, `wiki_vi_3gram.bin` and `unigrams.txt` in `data/lm/`, photos in `data/photos/`, then run [`notebooks/ocr_09_read_photos.ipynb`](notebooks/ocr_09_read_photos.ipynb). It needs the `GITHUB_TOKEN` secret.
 
 With the files in `models/` the same thing is:
 
@@ -36,7 +47,7 @@ python scripts/export_vocab.py --index dataset_index.jsonl --splits splits.json
 python scripts/read_image.py photo.jpg
 ```
 
-Options: `--no-lm` (skip the language model), `--no-split` (treat each photo as one line).
+Options: `--no-lm` (skip the language model), `--no-split` (treat each photo as one line), `--correct` (run the ViT5 corrector; needs `transformers` and the model files `config.json`, `generation_config.json`, `model.safetensors` in `models/corrector_vit5/`, about 900 MB, kept on Drive in `checkpoints/corrector_v4/last/`).
 
 ### Reproduce
 
@@ -47,6 +58,8 @@ Options: `--no-lm` (skip the language model), `--no-split` (treat each photo as 
 | Score the test split | `notebooks/ocr_08_test_kaggle.ipynb` |
 | Check the repository code on validation | `scripts/eval_ocr.py` |
 | Check line splitting on real photos | `scripts/eval_split.py` |
+| Train the corrector (round one, then round two) | `notebooks/corrector_10_kaggle.ipynb`, `notebooks/corrector_11_kaggle.ipynb` |
+| Score the corrector on test | `notebooks/corrector_12_test_colab.ipynb` |
 
 `notebooks/ocr_01_train.ipynb` and `ocr_03` to `ocr_05` are the intermediate steps.
 
