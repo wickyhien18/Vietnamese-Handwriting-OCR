@@ -22,7 +22,8 @@ from src.eval.align import edit_distance  # noqa: E402
 from src.ocr.lm_decode import make_decoder  # noqa: E402
 from src.ocr.model import load_model  # noqa: E402
 from src.ocr.preprocess import clean_image, compute_cnn_output_length, image_to_array  # noqa: E402
-from src.ocr.split_lines import split_lines  # noqa: E402
+from src.ocr.deskew import load_photo  # noqa: E402
+from src.ocr.split_lines import line_images  # noqa: E402
 
 
 def norm(text):
@@ -37,6 +38,7 @@ parser.add_argument("--ckpt", default=str(ROOT / "models" / "best_crnn.pth"))
 parser.add_argument("--vocab", default=str(ROOT / "models" / "vocab.json"))
 parser.add_argument("--lm", default=None)
 parser.add_argument("--unigrams", default=str(ROOT / "models" / "unigrams.txt"))
+parser.add_argument("--no-deskew", action="store_true")
 args = parser.parse_args()
 
 with open(os.path.join(args.real_dir, "real_dataset_index.jsonl"), encoding="utf-8") as handle:
@@ -59,8 +61,9 @@ def read(line):
 results, shown = [], [0]
 for rec in records:
     path = os.path.join(args.real_dir, rec["image_path"])
-    lines = split_lines(path)
-    whole = read(path)
+    photo = load_photo(path, level=not args.no_deskew)
+    lines = line_images(photo) or [photo]
+    whole = read(photo)
     split = " ".join(read(line) for line in lines) if len(lines) > 1 else whole
     if status[rec["id"]] == "xuong_dong" and len(lines) > 1 and shown[0] < 4:  # inspect a few cuts
         shown[0] += 1
