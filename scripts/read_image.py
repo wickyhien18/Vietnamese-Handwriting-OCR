@@ -22,7 +22,8 @@ import torch  # noqa: E402
 from src.ocr.lm_decode import make_decoder  # noqa: E402
 from src.ocr.model import load_model  # noqa: E402
 from src.ocr.preprocess import clean_image, compute_cnn_output_length, image_to_array  # noqa: E402
-from src.ocr.split_lines import split_lines  # noqa: E402
+from src.ocr.deskew import load_photo  # noqa: E402
+from src.ocr.split_lines import line_images  # noqa: E402
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -39,6 +40,7 @@ def main():
     parser.add_argument("--no-split", action="store_true", help="treat every photo as a single line")
     parser.add_argument("--correct", action="store_true", help="also run the ViT5 corrector on every line")
     parser.add_argument("--corrector-dir", default=models / "corrector_vit5")
+    parser.add_argument("--no-deskew", action="store_true", help="do not level tilted photos")
     args = parser.parse_args()
 
     path = Path(args.path)
@@ -68,7 +70,8 @@ def main():
     with torch.no_grad():
         for image in images:
             texts = []
-            for line in ([image] if args.no_split else split_lines(image)):
+            photo = load_photo(image, level=not args.no_deskew)
+            for line in ([photo] if args.no_split else line_images(photo) or [photo]):
                 array = image_to_array(clean_image(line), 48)
                 log_probs = model(torch.from_numpy(array)[None, None].to(device))[:, 0]
                 log_probs = log_probs[: compute_cnn_output_length(array.shape[1])].cpu().numpy()

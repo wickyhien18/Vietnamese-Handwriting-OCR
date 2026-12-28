@@ -11,6 +11,23 @@ Research question: how much does a diacritic-correction step reduce OCR errors o
 
 See also: [`docs/ASSIGNMENTS.md`](docs/ASSIGNMENTS.md) (who does what and when) and [`docs/SETUP_CHECKLIST.md`](docs/SETUP_CHECKLIST.md) (tick-box version of the setup below).
 
+## Version 3: tilted photos and printed test sets
+
+v3 levels tilted photos before reading (`src/ocr/deskew.py`, on by default, `--no-deskew` to turn off). On 200 validation lines tilted artificially by 10 degrees CER drops from 80.08% to 4.65%, and level images are unchanged (4.36% to 4.37%). A second corrector trained on OCR errors from rendered fonts did not help, so the v2 corrector is kept.
+
+Three new test sets (40 lines each, 40 handwriting-style fonts, printed and photographed, scored once):
+
+| Set, CER % | v2 | v2 + corrector | v3 | v3 + corrector |
+|---|---|---|---|---|
+| Plain | 6.59 | 6.53 | 6.64 | 6.59 |
+| Messy (jitter, faint ink, ruled paper, bleed-through) | 17.26 | 17.20 | 17.26 | 17.20 |
+| Notebook paper backgrounds | 6.81 | 6.74 | 6.81 | 6.74 |
+| All 120 | 10.20 | 10.15 | 10.22 | 10.16 |
+
+v3 is not better than v2 on these photos: they were hardly tilted. Messy writing is the clearest weakness, and the corrector adds very little there. These are printed fonts photographed by one person, not human handwriting.
+
+Intended input: a clear photo of a short piece of Vietnamese handwriting, tilted by no more than about 10 degrees. Blurred or tiny text, sideways photos, tables and multi-column pages are out of scope.
+
 ## Version 2: OCR (December 2026)
 
 Version 1 (tag `v1-submitted`) is the submitted course project. Version 2 improves the OCR and replaces the diacritic-only corrector with an optional ViT5 corrector that fixes letters and tone marks.
