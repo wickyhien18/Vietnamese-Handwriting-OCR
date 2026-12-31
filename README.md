@@ -6,6 +6,7 @@ A three-person machine learning project.
 handwritten line image --> OCR (role A) --> diacritic corrector (role B) --> corrected text
                                    role C: evaluation, integration, demo
 ```
+Link demo: [Vietnamese Handwriting OCR](https://huggingface.co/spaces/wickyhien/vietnamese-handwriting-ocr)
 
 Research question: how much does a diacritic-correction step reduce OCR errors on handwritten Vietnamese, and when does it make things worse (changing a word that was already right)?
 
